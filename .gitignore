@@ -5,3 +5,5 @@ data/*
 !data/medis_inap.csv
 !data/medis_jalan_cleaned.csv
 !data/medis_jalan.csv
+
+!output_analisis/medis_jalan_clean.csv
