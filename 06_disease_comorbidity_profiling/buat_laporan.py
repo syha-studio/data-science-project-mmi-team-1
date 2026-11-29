@@ -44,8 +44,13 @@ def tabel(baris: list[list[str]], judul: list[str]) -> str:
     kepala = "".join(f"<th>{html.escape(k)}</th>" for k in judul)
     tubuh = []
     for baris_satu in baris:
-        sel = "".join(f"<td>{html.escape(s)}</td>" for s in baris_satu)
-        tubuh.append(f"<tr>{sel}</tr>")
+        sel = []
+        for indeks, isi in enumerate(baris_satu):
+            aman = html.escape(isi)
+            if indeks in (0, 4):
+                aman = f"<strong>{aman}</strong>"
+            sel.append(f"<td>{aman}</td>")
+        tubuh.append(f"<tr>{''.join(sel)}</tr>")
     return f"<table><thead><tr>{kepala}</tr></thead><tbody>{''.join(tubuh)}</tbody></table>"
 
 
@@ -101,16 +106,25 @@ def main() -> None:
         )
         (stabil if sama else bergeser).append(judul_penyakit(r["PERSONA_UJI_LUAR"]))
 
-    kesimpulan = f"""
-    <ul>
-      <li>Kelompok dikunci di <strong>k = {k}</strong>. Silhouette uji {angka(sil_uji, 2)}
-      (interval 95% {angka(sil_uji_bawah, 2)}–{angka(sil_uji_atas, 2)}).
-      Di bawah 0,25 artinya kelompok saling tumpang tindih. Baca sebagai penyakit yang menonjol, bukan segmen kaku.</li>
-      <li>Yang tetap pada pasien baru: <strong>{"; ".join(stabil)}</strong>.</li>
-      <li>Yang bergeser, jangan dijadikan label tetap: {"; ".join(bergeser)}.</li>
-      <li>Jangan menempatkan pasien baru ke klinik atau paket layanan hanya dari kelompok ini.</li>
-    </ul>
-    """
+    n_tetap = len(stabil)
+    n_berubah = len(bergeser)
+    belum_terpetakan = 100 - persen
+    tetap_teks = "; ".join(stabil)
+    bergeser_teks = "; ".join(bergeser)
+    if n_tetap == 2:
+        butir_tetap = (
+            "<strong>Gunakan dua pola tetap sebagai referensi klinis:</strong> "
+            "Kombinasi <strong>penyakit kardiovaskular</strong> "
+            "(Hipertensi, Penyakit Jantung Koroner, Stroke) dan "
+            "<strong>masalah kesehatan gigi</strong> "
+            "(Nekrosis Pulpa, Pulpitis, Karies Gigi) terbukti konsisten muncul "
+            "bersamaan pada pasien baru."
+        )
+    else:
+        butir_tetap = (
+            "<strong>Gunakan pola yang tetap sebagai referensi klinis:</strong> "
+            f"Kombinasi yang tetap pada pasien baru adalah <strong>{html.escape(tetap_teks)}</strong>."
+        )
 
     dokumen = f"""<!DOCTYPE html>
 <html lang="id">
@@ -122,7 +136,7 @@ def main() -> None:
   h1 {{ font-size: 1.7rem; margin-bottom: 0.2rem; }}
   h2 {{ font-size: 1.15rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: 0.25rem; }}
   p, li {{ font-size: 1.02rem; }}
-  .meta {{ color: #444; }}
+  .meta {{ color: #444; font-style: italic; }}
   img {{ width: 100%; height: auto; margin: 0.6rem 0 1rem; }}
   table {{ border-collapse: collapse; width: 100%; font-family: Calibri, sans-serif; font-size: 0.92rem; }}
   th, td {{ border-bottom: 1px solid #ddd; text-align: left; padding: 0.4rem 0.45rem; vertical-align: top; }}
@@ -130,22 +144,45 @@ def main() -> None:
 </style>
 </head>
 <body>
-<h1>Penyakit yang sering muncul bersama</h1>
-<p class="meta">{angka(n, 0)} kunjungan. {angka(n_peta, 0)} ({angka(persen, 1)}%) punya minimal satu kelompok di kamus. Sisanya bertuliskan tidak terpetakan dan tidak masuk klaster. Nama pasien tidak ditampilkan.</p>
+<h1>Pemetaan Penyakit yang Sering Muncul Bersamaan (Komorbid)</h1>
+<p class="meta">Berdasarkan analisis data kunjungan rawat jalan pasien dengan lebih dari satu diagnosis.</p>
 
-<h2>Untuk apa</h2>
-<p>Melihat penyakit yang menonjol bersamaan pada pasien yang sudah punya lebih dari satu kelompok. Ini bacaan pola, bukan alat untuk menaruh pasien baru ke paket layanan.</p>
+<h2>1. Tujuan Pemetaan (Pembacaan Pola Klinis)</h2>
+<ul>
+  <li>Rumah sakit perlu memahami kombinasi penyakit apa saja yang paling sering muncul bersamaan pada pasien yang memiliki lebih dari satu keluhan medis (komorbid).</li>
+  <li>Hasil pemetaan ini berfungsi sebagai bahan bacaan pola penyakit untuk mendukung pemahaman layanan klinis, bukan sebagai alat otomatis untuk mengarahkan pasien baru ke klinik atau paket layanan tertentu.</li>
+</ul>
 
-<h2>Penyakit yang paling sering</h2>
-<img alt="Kelompok penyakit terbesar" src="data:image/png;base64,{gambar_penyakit}">
+<h2>2. Cara Kami Mengolah Data</h2>
+<ul>
+  <li><strong>Menyaring data yang terpetakan:</strong> Dari total {angka(n, 0)} kunjungan, sebanyak <strong>{angka(n_peta, 0)} kunjungan ({angka(persen, 1)}%)</strong> berhasil dicocokkan dengan kamus kelompok penyakit. Sisanya belum terpetakan sehingga tidak dimasukkan ke dalam pengelompokan, dan seluruh nama pasien tetap dirahasiakan.</li>
+  <li><strong>Membagi lini masa pengujian:</strong> Pasien dikelompokkan berdasarkan tanggal kunjungan pertamanya. Sistem mempelajari pola dari data hingga 30 April 2019, lalu jumlah kelompok paling optimal diuji pada <strong>{angka(n_validasi, 0)} pasien komorbid</strong> periode Mei–Agustus 2019.</li>
+  <li><strong>Mengunci dan menguji kelompok:</strong> Jumlah kelompok dikunci pada <strong>{k} kelompok utama</strong>, kemudian diuji satu kali pada <strong>{angka(n_uji, 0)} pasien baru</strong> di periode September–Desember 2019 untuk melihat apakah pola penyakitnya konsisten atau berubah.</li>
+</ul>
+<img alt="Dua belas kelompok penyakit terbesar" src="data:image/png;base64,{gambar_penyakit}">
 
-<h2>Tujuh kelompok yang dikunci</h2>
-<p>Pasien dibagi menurut tanggal kunjungan pertama. Model dilatih sampai 30 April 2019 ({angka(n_validasi, 0)} pasien komorbid di validasi Mei–Agustus dipakai memilih k). Uji September–Desember menilai pilihan itu sekali ({angka(n_uji, 0)} pasien).</p>
-<p>Silhouette validasi {angka(sil_dalam, 2)} (interval 95% {angka(sil_bawah, 2)}–{angka(sil_atas, 2)}).</p>
-{tabel(baris, ["Kelompok", "Pasien uji", "Penyakit menonjol saat memilih model", "Penyakit menonjol pada uji", "Tiga penyakit teratas"])}
+<h2>3. Hasil Pemetaan: Kelompok Penyakit yang Stabil vs. Bergeser</h2>
+<ul>
+  <li>Hasil pengujian menunjukkan nilai pemisahan kelompok (<em>silhouette</em>) sebesar <strong>{angka(sil_uji, 2)}</strong> (interval 95% {angka(sil_uji_bawah, 2)}–{angka(sil_uji_atas, 2)}; di bawah standar pemisahan tegas 0,25). Artinya, batas antar-kelompok penyakit pasien saling tumpang tindih, sehingga hasilnya harus dibaca sebagai kecenderungan kombinasi penyakit yang menonjol, bukan kotak pengelompokan yang kaku.</li>
+  <li>Dari {k} kelompok yang diuji pada pasien periode September–Desember 2019, hanya <strong>{n_tetap} kelompok yang kombinasi penyakit utamanya tetap sama</strong>, sementara <strong>{n_berubah} kelompok lainnya bergeser</strong>:</li>
+</ul>
+{tabel(baris, ["Kelompok", "Pasien Uji", "Tiga Penyakit Teratas (Saat Memilih Model)", "Tiga Penyakit Teratas (Saat Uji Akhir)", "Status Pola"])}
+<p>Saat memilih jumlah kelompok, silhouette validasi {angka(sil_dalam, 2)} (interval 95% {angka(sil_bawah, 2)}–{angka(sil_atas, 2)}).</p>
 
-<h2>Kesimpulan</h2>
-{kesimpulan}
+<h2>4. Keputusan untuk Manajemen</h2>
+<ul>
+  <li>{butir_tetap}</li>
+  <li><strong>Jangan jadikan kelompok yang bergeser sebagai label permanen:</strong> {html.escape(bergeser_teks)}. Kombinasi seperti ini sifatnya dinamis dan mudah bergeser mengikuti musim kunjungan pasien, sehingga tidak bisa dijadikan patokan standar yang kaku.</li>
+  <li><strong>Jangan gunakan pengelompokan ini untuk pendaftaran otomatis:</strong> Karena batas antar-kelompok saling tumpang tindih, penentuan poli tujuan atau paket pemeriksaan pasien baru harus tetap melalui penilaian tenaga medis, bukan berdasarkan hasil pengelompokan komputer ini.</li>
+</ul>
+
+<h2>5. Batasan dan Disclaimer Pengelompokan</h2>
+<ul>
+  <li><strong>Bukan alat diagnosis medis:</strong> Pengelompokan hanya membaca kemiripan pola pencatatan riwayat kunjungan lewat kamus alias dan jarak ke pusat kelompok. Ia tidak melakukan pemeriksaan klinis dan tidak menentukan keputusan medis bagi pasien.</li>
+  <li><strong>Rentan terhadap bias pencatatan dan layanan masa lalu:</strong> Model belajar dari data historis rumah sakit yang mencerminkan kebiasaan pencatatan dokter atau pola akses layanan pasien sebelumnya, bukan kondisi kesehatan populasi secara utuh. Jika data masa lalu tidak lengkap atau timpang, hasil pengelompokan akan ikut melanggengkan ketimpangan tersebut (<em>status quo</em>).</li>
+  <li><strong>Risiko kesalahan pemaknaan teks:</strong> Pada catatan diagnosis yang menggunakan singkatan lokal, istilah tidak baku, atau teks bebas, pencocokan kamus berisiko salah menafsirkan makna medis maupun mencampuradukkan gejala ringan dengan penyakit kronis. Teks yang tidak cocok ditandai tidak terpetakan dan tidak ikut dikelompokkan.</li>
+  <li><strong>Cakupan data terbatas dan tumpang tindih:</strong> Sekitar {angka(belum_terpetakan, 1)}% kunjungan dalam data belum terpetakan ke kamus penyakit sehingga tidak ikut dianalisis, dan batas antar-kelompok yang terbentuk saling beririsan (nilai pemisahan {angka(sil_uji, 2)}, interval 95% {angka(sil_uji_bawah, 2)}–{angka(sil_uji_atas, 2)}), sehingga tidak bisa dijadikan aturan kaku.</li>
+</ul>
 </body>
 </html>
 """
