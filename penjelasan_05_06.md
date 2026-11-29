@@ -4,7 +4,7 @@ Folders `05_patient_volume_forecasting/` and `06_disease_comorbidity_profiling/`
 
 The source dataset is outpatient visits from 5 July 2018 through 5 December 2019. After cleaning, 120,989 non-void visits remain. A visit is void when `FD_TGL_VOID` is not `3000-01-01`.
 
-Run the notebooks in order, `01` through `06`, on the `oneforall` kernel. Notebooks `03` through `06` consume artifacts written by earlier notebooks into that folder's `hasil/` directory. `hasil/` is gitignored.
+Run the notebooks in order, `01` through `05`, on the `oneforall` kernel. Notebooks `03` through `05` consume artifacts written by earlier notebooks into that folder's `hasil/` directory. `hasil/` is gitignored. Then run `06_prakiraan_4_minggu.py` in the volume folder, and `buat_laporan.py` in each folder to write `laporan.html`.
 
 ## Shared feature engineering
 
@@ -39,7 +39,8 @@ This pipeline forecasts daily visit volume for the hospital and for the six larg
 3. `03_forecasting_modeling.ipynb` fits the forecasts. The six clinics are chosen from train-period volume only.
 4. `04_model_evaluation.ipynb` selects the winner from the validation partition only.
 5. `05_external_evaluation.ipynb` scores that locked model on the test partition.
-6. `06_dashboard.ipynb` renders volume, hour-of-day, doctor-initial share, and the winner table. It does not refit.
+6. `06_prakiraan_4_minggu.py` forecasts 28 days after the last visit date with the locked method and writes `hasil/05_prakiraan_4_minggu.csv`. The XGBoost fit stays on data through 30 April 2019.
+7. `buat_laporan.py` reads the locked artifacts, including that 28-day forecast, and writes `laporan.html`. It does not refit.
 
 ## Model
 
@@ -84,7 +85,7 @@ This pipeline maps free-text diagnoses to canonical disease groups, then cluster
 3. `03_comorbidity_clustering.ipynb` fits K-Means on train patients only and persists centroids for `k` from 2 through 8.
 4. `04_cluster_evaluation.ipynb` selects `k` from the validation partition.
 5. `05_external_evaluation.ipynb` assigns test patients to the locked centroids.
-6. `06_dashboard.ipynb` summarizes dictionary coverage, top diseases, personas, and persona stability. Patient names are not shown.
+6. `buat_laporan.py` reads the locked artifacts and writes `laporan.html`. Patient names are not shown. It does not refit.
 
 The lookup table ships inside this folder: `kamus_diagnosa.csv` (277 aliases, 56 canonical groups) and `diagnosa.py`. A dictionary that fails validation stops the notebook. Unmatched text is labeled `TIDAK TERPETAKAN` and is excluded from clustering. Of 120,989 visits, 86,499 (71.49%) map to at least one group.
 
@@ -122,7 +123,7 @@ Artifacts: `hasil/06_k_selection.csv`, `hasil/06_centroids.csv`, `hasil/06_model
 
 ## Dashboards
 
-Each folder's `06_dashboard.ipynb` only reads locked artifacts. It does not retrain and does not change the selected model or `k`. September–December figures on the dashboard are the test scores.
+Each folder's `buat_laporan.py` only reads locked artifacts and writes `laporan.html`. It does not retrain and does not change the selected model or `k`. September–December figures in the report are the test scores.
 
 ## Protocol status
 
