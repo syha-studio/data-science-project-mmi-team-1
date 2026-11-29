@@ -7,3 +7,6 @@ data/*
 !data/medis_jalan.csv
 
 !output_analisis/medis_jalan_clean.csv
+
+05_patient_volume_forecasting/hasil/
+06_disease_comorbidity_profiling/hasil/
