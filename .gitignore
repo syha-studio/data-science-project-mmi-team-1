@@ -10,3 +10,6 @@ data/*
 
 05_patient_volume_forecasting/hasil/
 06_disease_comorbidity_profiling/hasil/
+07_peak_hour_analysis/hasil/
+08_doctor_workload/hasil/
+09_patient_segmentation/hasil/
